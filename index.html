@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darrell's Talk Board</title>
+<meta name="claude:search" content="A personal bilingual text-to-speech talk board for someone who cannot speak. Type a message or tap a saved phrase, then press English or Thai to have the phone say it aloud. Phrases can be added, edited and deleted, with a big-text screen to show people. Similar to an AAC speech assistant app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical, big and quick to hit — a tool used many times a day
+   IDEA: a pocket phrasebook / communication board from a hospital ward
+   PICTURE: the type box and two huge voice buttons are the picture
+   COLOUR and TYPE: warm white, English blue, Thai red, urgent orange; Figtree + Noto Sans Thai
+   LAYOUT: one column, max 760px; type box, buttons, then phrase cards */
+:root{color-scheme:light dark;--bg:light-dark(#f7f5f0,#121316);--card:light-dark(#fff,#1c1e23);--ink:light-dark(#18191d,#eef0f3);--mute:light-dark(#62656d,#a2a6ae);--line:light-dark(#e3e0d8,#2c2f36);--en:light-dark(#1f4fd1,#5d86ff);--th:light-dark(#c8202f,#ff5a66);--urg:light-dark(#c2410c,#ff8a4c);--urgbg:light-dark(#fff1e8,#2b1b12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:18px max(4vw,14px) 60px}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;font-weight:700}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--en);outline-offset:2px}
+.ghost{background:transparent;border:1.5px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-size:28px;line-height:1.05;margin:0;font-weight:800}
+.note{background:var(--urgbg);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:15px;margin:0 0 12px}
+.note[hidden]{display:none}
+#msg{width:100%;min-height:130px;resize:vertical;border:2px solid var(--line);border-radius:18px;background:var(--card);padding:16px;font-size:22px;line-height:1.35}
+.say{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.say button{min-height:76px;font-size:24px;color:#fff;border-radius:18px;transition:transform .12s}
+.say button:active{transform:scale(.97)}
+.fl{font-size:1.5em;line-height:1;vertical-align:-0.12em;margin-right:4px}.ph .fl{margin:0;font-size:28px}
+.b-en{background:var(--en)}.b-th{background:var(--th);font-family:"Noto Sans Thai",Figtree,sans-serif}
+.speaking{box-shadow:0 0 0 4px var(--bg),0 0 0 7px currentColor}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tools button,.tools .gt{flex:1 1 auto}
+.gt{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:14px;font-weight:700;text-decoration:none;color:inherit}
+</style>
+<header>
+  <h1>Darrell's Talk Board</h1>
+  <button class="ghost" id="setBtn" aria-label="Settings">Speed</button>
+</header>
+<p class="note" id="noVoice" hidden></p>
+<textarea id="msg" placeholder="Type what you want to say… / พิมพ์ข้อความ…" aria-label="Message"></textarea>
+<div class="say">
+  <button class="b-en" id="sayEn"><span class="fl">🇨🇦</span> English</button>
+  <button class="b-th" id="sayTh"><span class="fl">🇹🇭</span> ไทย</button>
+</div>
+<p class="note" id="thHint" hidden style="margin:10px 0 0">That's English, so the Thai voice would read it with an accent. Translate it to Thai, copy the Thai, paste it in the box above, then press 🇹🇭 again.<br><a class="gt" id="gtHint" href="https://translate.google.com/" target="_blank" rel="noopener" style="background:var(--th);color:#fff;margin-top:8px">Translate to Thai ↗</a></p>
+<div class="tools">
+  <button class="ghost" id="clearBtn">Clear</button>
+  <button class="ghost" id="bigBtn">Show big</button>
+  <button class="ghost" id="saveBtn">Save as phrase</button>
+  <a class="ghost gt" id="gtMain" href="https://translate.google.com/" target="_blank" rel="noopener">Translate ↗</a>
+</div>
+<div id="speedBox" hidden style="margin-top:12px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 16px">
+  <label for="rate">Speaking speed: <b id="rateVal">1.0×</b></label>
+  <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="1" style="width:100%;height:44px">
+</div>
+
+<style>
+h2{font-size:20px;margin:28px 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.list{display:grid;gap:10px}
+.ph{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 12px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.ph.urg{background:var(--urgbg);border-color:var(--urg)}
+.ph .t{font-size:18px;font-weight:700;line-height:1.3}
+.ph .s{font-size:16px;color:var(--mute);font-family:"Noto Sans Thai",Figtree,sans-serif}
+.ph .btns{grid-row:span 2;display:flex;gap:6px;align-items:center}
+.ph .btns button{min-width:56px;color:#fff;padding:0 12px}
+.ph .ed{background:transparent;color:var(--mute);font-weight:500;min-width:44px;padding:0 6px;font-size:15px}
+.empty{color:var(--mute);text-align:center;padding:20px}
+@media(max-width:480px){.ph{grid-template-columns:minmax(0,1fr)}.ph .btns{grid-row:auto;justify-content:flex-start}.ph .btns button:not(.ed){flex:1;min-height:52px}}
+</style>
+<h2>Saved phrases <button class="ghost" id="addBtn">+ Add</button></h2>
+<p style="margin:-4px 0 12px;color:var(--mute);font-size:14px">Starter phrases included. Edit or delete any of them.</p>
+<div class="list" id="list"></div>
+
+<style>
+details{margin-top:28px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details textarea{width:100%;min-height:110px;margin:10px 0;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.tip{font-size:15px;color:var(--mute)}
+</style>
+<details>
+  <summary>Back up or move phrases</summary>
+  <p class="tip">Phrases are saved on this phone, in this browser. Copy the backup and keep it somewhere safe (for example, send it to yourself in LINE). Paste it here later to restore.</p>
+  <textarea id="bak" aria-label="Backup text"></textarea>
+  <div class="row"><button class="ghost" id="copyBak">Copy backup</button><button class="ghost" id="restore">Restore from pasted text</button></div>
+  <p class="tip" id="bakMsg"></p>
+</details>
+<details>
+  <summary>No Thai or English voice?</summary>
+  <p class="tip"><b>iPhone:</b> Settings → Accessibility → Spoken Content → Voices → add Thai and English (enhanced voices sound better).<br><b>Android:</b> Settings → Accessibility → Text-to-speech output → Google engine settings → Install voice data → add Thai.<br>Tip: the Thai button reads with a Thai voice, so type Thai for it, and English for the English button.</p>
+</details>
+
+</div>
+
+<style>
+dialog{border:0;border-radius:20px;padding:20px;width:min(520px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog label{display:block;font-weight:700;margin:12px 0 4px}
+dialog textarea{width:100%;min-height:70px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;font-size:17px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500!important;min-height:44px}
+.chk input{width:22px;height:22px}
+.dbtn{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.dbtn .pri{background:var(--en);color:#fff;flex:1}
+.del{background:transparent;color:var(--th)}
+#big{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:6vw;z-index:9;cursor:pointer}
+#big[hidden]{display:none}
+#bigT{font-size:clamp(36px,9vw,96px);line-height:1.15;font-weight:800;text-align:center;overflow-wrap:anywhere}
+#bigHint{position:absolute;bottom:20px;left:0;right:0;text-align:center;color:var(--mute);font-size:15px}
+</style>
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <h2 id="dlgT" style="margin:0">Add phrase</h2>
+    <label for="fEn">English</label>
+    <textarea id="fEn"></textarea>
+    <label for="fTh">Thai / ไทย</label>
+    <textarea id="fTh" style="font-family:'Noto Sans Thai',sans-serif"></textarea>
+    <p class="tip" style="margin:8px 0 0">Only filled in one language? <a class="gt ghost" id="gtDlg" href="https://translate.google.com/" target="_blank" rel="noopener" style="display:inline-flex;margin-top:6px">Translate in Google ↗</a><br>Copy the result and paste it into the other box.</p>
+    <label class="chk"><input type="checkbox" id="fUrg"> Urgent (shows at top in orange)</label>
+    <p class="note" id="fWarn" hidden style="margin:12px 0 0">You changed the English but not the Thai, so 🇹🇭 will still say the old phrase. Update the Thai box, or press Save again to keep it anyway.</p>
+    <div class="dbtn">
+      <button type="button" class="del" id="fDel">Delete</button>
+      <button type="button" class="ghost" id="fCancel">Cancel</button>
+      <button type="submit" class="pri">Save</button>
+    </div>
+  </form>
+</dialog>
+<div id="big" hidden><div id="bigT"></div><div id="bigHint">Tap anywhere to close</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='talkboard.v1';
+const starter=[
+ {en:"I can't breathe. Get help!",th:"ผมหายใจไม่ออก ช่วยด้วยครับ!",u:1},
+ {en:"Hi, my name is Darrell. I'm from Canada.",th:"สวัสดีครับ ผมชื่อดาร์เรล มาจากแคนาดาครับ"},
+ {en:"Please call the nurse.",th:"ช่วยเรียกพยาบาลให้หน่อยครับ",u:1},
+ {en:"I need suction, please.",th:"ช่วยดูดเสมหะให้หน่อยครับ",u:1},
+ {en:"I can't talk right now because of my tracheostomy. I'll type instead.",th:"ตอนนี้ผมพูดไม่ได้ครับ เพราะเจาะคอ ขอพิมพ์แทนนะครับ"},
+ {en:"Please wait, I'm typing.",th:"รอสักครู่นะครับ กำลังพิมพ์อยู่"},
+ {en:"Yes",th:"ใช่ครับ"},
+ {en:"No",th:"ไม่ใช่ครับ"},
+ {en:"Thank you",th:"ขอบคุณครับ"},
+ {en:"I'm OK.",th:"ผมโอเคครับ"},
+ {en:"I'm in pain.",th:"ผมเจ็บครับ"},
+ {en:"Can I have some water, please?",th:"ขอน้ำหน่อยครับ"},
+ {en:"I need the toilet.",th:"ผมอยากเข้าห้องน้ำครับ"},
+ {en:"Could you say that again?",th:"พูดอีกครั้งได้ไหมครับ"}
+];
+let st={phrases:starter.map((p,i)=>({id:'s'+i,...p})),rate:1};
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(d&&Array.isArray(d.phrases))st=d}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+const synth=window.speechSynthesis;
+let voices=[];
+const pick=l=>{const v=voices.filter(x=>x.lang&&x.lang.toLowerCase().replace('_','-').startsWith(l));return v.find(x=>/enhanced|premium|natural/i.test(x.name))||v.find(x=>x.localService)||v[0]||null};
+const loadV=()=>{voices=synth?synth.getVoices():[];checkV()};
+function checkV(){
+  const n=$('noVoice');
+  if(!synth){n.hidden=false;n.textContent="This browser can't speak aloud. Try opening the page in Safari (iPhone) or Chrome (Android).";return}
+  if(!voices.length)return;
+  const miss=[];if(!pick('th'))miss.push('Thai');if(!pick('en'))miss.push('English');
+  n.hidden=!miss.length;
+  if(miss.length)n.textContent='No '+miss.join(' or ')+' voice found on this phone yet. See "No Thai or English voice?" at the bottom.';
+}
+if(synth){loadV();synth.onvoiceschanged=loadV}else checkV();
+
+let curBtn=null;
+function speak(text,lang,btn){
+  text=(text||'').trim();if(!text||!synth)return;
+  synth.cancel();
+  if(curBtn)curBtn.classList.remove('speaking');
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=lang==='th'?'th-TH':'en-CA';
+  const v=lang==='en'?(pick('en-ca')||pick('en')):pick(lang);if(v)u.voice=v;
+  u.rate=st.rate||1;
+  curBtn=btn||null;if(btn)btn.classList.add('speaking');
+  u.onend=u.onerror=()=>{if(btn)btn.classList.remove('speaking')};
+  synth.speak(u);
+}
+
+const gtUrl=t=>{t=(t||'').trim();const th=/[฀-๿]/.test(t);return 'https://translate.google.com/?sl='+(th?'th':'en')+'&tl='+(th?'en':'th')+'&op=translate&text='+encodeURIComponent(t)};
+const msg=$('msg');
+$('gtMain').addEventListener('click',()=>{$('gtMain').href=gtUrl(msg.value)});
+$('gtDlg').addEventListener('click',()=>{$('gtDlg').href=gtUrl($('fEn').value.trim()?$('fEn').value:$('fTh').value)});
+try{msg.value=sessionStorage.getItem('talkboard.draft')||''}catch(e){}
+msg.addEventListener('input',()=>{try{sessionStorage.setItem('talkboard.draft',msg.value)}catch(e){}});
+$('sayEn').onclick=e=>speak(msg.value,'en',e.currentTarget);
+$('sayTh').onclick=e=>{const t=msg.value.trim();if(t&&!/[\u0E00-\u0E7F]/.test(t)){$('gtHint').href=gtUrl(t);$('thHint').hidden=false;return}$('thHint').hidden=true;speak(t,'th',e.currentTarget)};
+msg.addEventListener('input',()=>{$('thHint').hidden=true});
+$('clearBtn').onclick=()=>{msg.value='';msg.dispatchEvent(new Event('input'));msg.focus()};
+const showBig=t=>{if(!t.trim())return;$('bigT').textContent=t;$('big').hidden=false};
+$('bigBtn').onclick=()=>showBig(msg.value);
+$('big').onclick=()=>{$('big').hidden=true};
+
+$('rate').value=st.rate||1;$('rateVal').textContent=(+$('rate').value).toFixed(1)+'×';
+$('setBtn').onclick=()=>{$('speedBox').hidden=!$('speedBox').hidden};
+$('rate').oninput=e=>{st.rate=+e.target.value;$('rateVal').textContent=st.rate.toFixed(1)+'×';save()};
+
+function render(){
+  const list=[...st.phrases].sort((a,b)=>(b.u?1:0)-(a.u?1:0));
+  $('list').innerHTML=list.length?list.map(p=>`<div class="ph${p.u?' urg':''}">
+    <div class="t">${esc(p.en||p.th)}</div>
+    <div class="btns">
+      ${p.en?`<button class="b-en" data-s="en" data-id="${esc(p.id)}" aria-label="Say in English"><span class="fl">🇨🇦</span></button>`:''}
+      ${p.th?`<button class="b-th" data-s="th" data-id="${esc(p.id)}" aria-label="Say in Thai"><span class="fl">🇹🇭</span></button>`:''}
+      <button class="ed" data-e="${esc(p.id)}" aria-label="Edit phrase">Edit</button>
+    </div>
+    ${p.en&&p.th?`<div class="s">${esc(p.th)}</div>`:''}
+  </div>`).join(''):'<div class="empty">No phrases yet. Tap “+ Add”.</div>';
+  $('bak').value=JSON.stringify(st.phrases.map(({en,th,u})=>({en,th,u:u?1:0})));
+}
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const p=st.phrases.find(x=>x.id===(b.dataset.id||b.dataset.e));if(!p)return;
+  if(b.dataset.s){const t=b.dataset.s==='th'?p.th:p.en;msg.value=t;msg.dispatchEvent(new Event('input'));speak(t,b.dataset.s,b)}
+  else openDlg(p);
+});
+
+const dlg=$('dlg');let editId=null,warned=false,orig=null;
+function openDlg(p,pre){
+  editId=p?p.id:null;
+  $('dlgT').textContent=p?'Edit phrase':'Add phrase';
+  $('fEn').value=p?p.en||'':pre?.en||'';
+  $('fTh').value=p?p.th||'':pre?.th||'';
+  $('fUrg').checked=!!(p&&p.u);
+  $('fDel').hidden=!p;
+  $('fWarn').hidden=true;warned=false;orig=p?{en:p.en||'',th:p.th||''}:null;
+  try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}
+}
+const closeDlg=()=>{try{dlg.close()}catch(e){dlg.removeAttribute('open')}};
+$('addBtn').onclick=()=>openDlg(null);
+$('saveBtn').onclick=()=>{const t=msg.value.trim();openDlg(null,/[฀-๿]/.test(t)?{th:t}:{en:t})};
+$('fCancel').onclick=closeDlg;
+$('fDel').onclick=()=>{st.phrases=st.phrases.filter(x=>x.id!==editId);save();render();closeDlg()};
+$('frm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const en=$('fEn').value.trim(),th=$('fTh').value.trim(),u=$('fUrg').checked?1:0;
+  if(!en&&!th){$('fEn').focus();return}
+  if(orig&&!warned&&th&&((en!==orig.en)!==(th!==orig.th))){warned=true;$('fWarn').textContent=en!==orig.en?"You changed the English but not the Thai, so 🇹🇭 will still say the old phrase. Update the Thai box, or press Save again to keep it anyway.":"You changed the Thai but not the English, so 🇨🇦 will still say the old phrase. Update the English box, or press Save again to keep it anyway.";$('fWarn').hidden=false;return}
+  if(editId){const p=st.phrases.find(x=>x.id===editId);Object.assign(p,{en,th,u})}
+  else st.phrases.unshift({id:'p'+Date.now(),en,th,u});
+  save();render();closeDlg();
+});
+
+$('copyBak').onclick=async()=>{try{await navigator.clipboard.writeText($('bak').value);$('bakMsg').textContent='Copied.'}catch(e){$('bak').select();$('bakMsg').textContent='Select the text above and copy it.'}};
+$('restore').onclick=()=>{
+  try{const a=JSON.parse($('bak').value);if(!Array.isArray(a))throw 0;
+    st.phrases=a.filter(x=>x&&(x.en||x.th)).map((x,i)=>({id:'r'+Date.now()+i,en:String(x.en||''),th:String(x.th||''),u:x.u?1:0}));
+    save();render();$('bakMsg').textContent='Restored '+st.phrases.length+' phrases.'}
+  catch(e){$('bakMsg').textContent="That text isn't a valid backup."}
+};
+render();
+}
+</script>
+</body>
+</html>
